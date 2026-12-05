@@ -1,568 +1,335 @@
 # Student Progress Management System (SPMS)
 
-A comprehensive web application for tracking and managing competitive programming student progress with automated Codeforces data synchronization, analytics, and intelligent notifications.
+A full-stack competitive programming progress tracker for educators and mentors. SPMS synchronizes Codeforces contest history and problem submissions on a configurable schedule, generates weak-tag problem recommendations, visualizes rating and activity analytics, and sends automated inactivity reminder emails.
 
-## Live Demo
-
-**Live Application:** [https://spms-by-tle.vercel.app](https://spms-by-tle.vercel.app)
-
-**Video Demo:** [Watch Full Demo](https://drive.google.com/file/d/17fy1loNoN4N1liWAdyQsnveelq0l0JnR/view?usp=sharing)
+- **Live Deployment**: [https://spms-by-tle.vercel.app](https://spms-by-tle.vercel.app)
+- **Video Walkthrough**: [Full Application Demo](https://drive.google.com/file/d/17fy1loNoN4N1liWAdyQsnveelq0l0JnR/view?usp=sharing)
+- **Repository**: [https://github.com/itsdewendra/Student-management-system-tle](https://github.com/itsdewendra/Student-management-system-tle)
 
 ## Table of Contents
 
+- [Architecture](#architecture)
 - [Features](#features)
 - [Technology Stack](#technology-stack)
-- [Architecture](#architecture)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [API Documentation](#api-documentation)
+- [Prerequisites](#prerequisites)
+- [Configuration and Environment Variables](#configuration-and-environment-variables)
+- [Build, Run, and Test](#build-run-and-test)
+- [API Reference](#api-reference)
 - [Database Schema](#database-schema)
-- [Cron Jobs](#cron-jobs)
-- [Email System](#email-system)
-- [Contributing](#contributing)
+- [Scheduled Jobs and Email Safety](#scheduled-jobs-and-email-safety)
+- [Security and Privacy](#security-and-privacy)
 - [Screenshots](#screenshots)
 - [License](#license)
-- [Support](#support)
-- [Acknowledgments](#acknowledgments)
-
-## Features
-
-### Core Functionality
-
-- **Student Management**: Complete CRUD operations for student profiles
-- **Codeforces Integration**: Automated data synchronization with Codeforces API
-- **Progress Analytics**: Comprehensive analysis of competitive programming progress
-- **Contest Tracking**: Detailed contest history with performance metrics
-- **Problem Solving Analysis**: Advanced analytics with visual representations
-- **Inactivity Detection**: Automated email notifications for inactive students
-- **Data Export**: CSV export functionality for all student data
-
-### Advanced Features
-
-- **Personalized Recommendations**: Daily problem recommendations based on student performance
-- **Real-time Sync**: Immediate data updates when student handles are modified
-- **Configurable Scheduling**: Customizable cron job timing and frequency
-- **Email Management**: Individual email notification controls
-- **Responsive Design**: Mobile and tablet optimized interface
-- **Dark Mode**: Complete light/dark theme support
-- **Authentication**: Secure user authentication and authorization
-
-### Analytics & Visualizations
-
-- **Rating Progression**: Interactive charts showing rating changes over time
-- **Contest Performance**: Detailed contest analysis with ranking and problem-solving metrics
-- **Problem Distribution**: Visual breakdown of problems solved by difficulty and category
-- **Submission Heatmap**: GitHub-style activity calendar
-- **Performance Metrics**: Comprehensive statistics and trend analysis
-
-## Technology Stack
-
-### Frontend
-- **React** with TypeScript
-- **Tailwind CSS** for styling
-- **NextUI** for component library
-- **Framer Motion** for animations
-- **React Google Charts** for data visualization
-- **React Activity Calendar** for heatmap visualization
-
-### Backend
-- **Node.js** with Express.js
-- **TypeScript** for type safety
-- **MongoDB** with Mongoose ODM
-- **JWT** for authentication
-- **Node-cron** for scheduled tasks
-- **Nodemailer** for email services
-- **Axios** for HTTP requests
-
-### DevOps & Tools
-- **GitHub Actions** for CI/CD
-- **ESLint** and **Prettier** for code quality
-- **Postman** for API testing
+- [Support and Acknowledgments](#support-and-acknowledgments)
 
 ## Architecture
 
-### System Architecture
+SPMS separates a React single-page application (`client/`) from an Express and Mongoose API server (`server/`). Scheduled and on-demand jobs synchronize student contest and submission data from the Codeforces public REST API into MongoDB, trigger recommendation generation, and evaluate 7-day inactivity alerts via Nodemailer.
 
-```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Frontend      │    │   Backend       │    │   Database      │
-│   (React)       │◄──►│   (Node/Express)│◄──►│   (MongoDB)     │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-                              │
-                              ▼
-                    ┌─────────────────┐
-                    │  External APIs  │
-                    │  (Codeforces)   │
-                    └─────────────────┘
-                              │
-                              ▼
-                    ┌─────────────────┐
-                    │  Email Service  │
-                    │  (Nodemailer)   │
-                    └─────────────────┘
+```mermaid
+flowchart LR
+  Admin["Admin Browser (React + Vite + NextUI)"] -->|"/api/* (Axios + HTTP-Only JWT Cookie)"| Api["Express API Server (Node.js + TypeScript)"]
+  Api -->|"Mongoose ODM"| Db[("MongoDB")]
+  Cron["CronScheduler (node-cron)"] -->|"Scheduled Batch Sync"| Sync["CodeforcesProfileSyncService"]
+  Api -->|"Manual or Profile Sync"| Sync
+  Sync -->|"HTTPS REST (2s Rate Limit)"| Cf["Codeforces Public API"]
+  Sync -->|"Read and Upsert Records"| Db
+  Sync -->|"Weak-Tag Analysis"| Rec["RecommendationService"]
+  Rec -->|"Store Top 10 Problems"| Db
+  Sync -->|"7-Day Inactivity Check"| Inactivity["InactivityDetectionService"]
+  Inactivity -->|"SMTP Delivery (Nodemailer)"| Mail["Student Email Alerts"]
 ```
 
-### Data Flow
+### Repository Structure
 
-1. **User Registration/Login**: JWT-based authentication
-2. **Student Management**: CRUD operations with real-time validation
-3. **Data Synchronization**: Scheduled and on-demand Codeforces API calls
-4. **Analytics Processing**: Real-time calculation of metrics and statistics
-5. **Notification System**: Automated email alerts for inactive students
+```text
+Student-management-system-tle/
+|-- assets/screenshots/       # Application UI screenshots
+|-- client/                   # React + Vite + TypeScript frontend
+|   |-- .env.example          # Frontend environment template
+|   `-- src/
+|       |-- components/       # Auth, navigation, student CRUD, and profile charts
+|       |-- context/          # AuthContext state provider
+|       |-- hooks/            # Sync status polling hook (useStudentSync)
+|       |-- pages/            # Home, Students, StudentProfile, AdminSettings
+|       `-- plugins/          # Axios instance configured with VITE_API_URL
+|-- server/                   # Express + TypeScript + Mongoose backend
+|   |-- .env.example          # Backend environment template
+|   `-- src/
+|       |-- config/env.ts     # Environment loading and fail-fast validation
+|       |-- controllers/      # Auth, student, profile analytics, and sync handlers
+|       |-- middleware/       # JWT cookie verification and admin role guards
+|       |-- models/           # Mongoose schemas and indexes
+|       |-- routes/           # /api/auth, /api/students, /api/profile, /api/sync
+|       |-- scripts/          # Problem sync, student seed, and SMTP test utilities
+|       |-- services/         # Codeforces sync, cron, recommendations, email, inactivity
+|       |-- toggleAutoEmailOff.ts  # Bulk opt-out script for autoEmailEnabled
+|       `-- utils/            # Winston logger, keep-alive ping, Codeforces helpers
+`-- package.json              # Root workspace scripts (concurrently dev/build)
+```
 
-## Installation
+## Features
 
-### Prerequisites
+### Student and Cohort Management
 
-- Node.js (v18 or higher)
-- MongoDB (v5.0 or higher)
-- npm package manager
+- Create, view, search, sort, paginate, edit, and delete student profiles (`GET /api/students`, `POST /api/students`, `PATCH /api/students/:id`, `DELETE /api/students/:id`).
+- Validate Codeforces handles against `https://codeforces.com/api/user.info` before creating or updating records and trigger immediate background profile synchronization.
+- Export student records to CSV directly from the management view.
+- Cascade deletion of dependent `ContestHistory`, `Submission`, and `RecommendedProblem` documents when a student is removed.
 
-### Local Development Setup
+### Competitive Programming Analytics
 
-1. **Clone the repository**
+- **Contest History**: Interactive rating progression charts, rank metrics (`avgRank`, `bestRank`, `worstRank`), problem solve rate, and filter windows (`30`, `90`, `365` days).
+- **Problem Solving**: Rating distribution buckets (`0-799` through `3500+`), GitHub-style daily submission heatmap, top 10 solved tags, most difficult solved problem, average rating, and average problems solved per day.
+- **Problem Recommendations**: Automated top-10 problem recommendations based on a student's top 5 weak tags (tags where failed submissions exceed `OK` verdicts over the past 365 days) within `currentRating +/- 200`.
+
+### Automated Synchronization and Notifications
+
+- **Rate-Limited Codeforces Sync**: `CodeforcesProfileSyncService` enforces a 2-second minimum interval between API requests, limits concurrent profile syncs to 5, paginates submissions in chunks of 200 over a 365-day window, and retries HTTP `429` responses using `Retry-After` headers or exponential backoff.
+- **Dynamic Cron Scheduling**: Administrators can toggle automatic sync (`isAutoSyncEnabled`) and set natural-language schedules (for example, `every day at 2am`, `every weekday at 6:30pm`, `every weekend at 10am`, `every monday at 1am`) backed by `node-cron` and `SystemSetting`.
+- **Manual Sync Cooldown**: Enforces a 6-hour cooldown between batch `POST /api/sync/all` executions to protect Codeforces API limits.
+- **Inactivity Alerts**: Detects students who have not submitted in 7 days (with a 3-day cooldown between reminders) and sends HTML/text reminders when `autoEmailEnabled` is `true`.
+
+## Technology Stack
+
+### Frontend (`client/`)
+
+- **Framework and Build**: React 19, TypeScript, Vite 6
+- **Routing and State**: React Router DOM 7, Zustand 5, React Context (`AuthContext`)
+- **UI and Styling**: NextUI (`@nextui-org/react`), Tailwind CSS, Framer Motion, Lucide React, Sonner, `next-themes`
+- **Data Visualization**: React Google Charts, React Activity Calendar, React Big Calendar, FullCalendar
+- **HTTP Client**: Axios (`withCredentials: true`)
+
+### Backend (`server/`)
+
+- **Runtime and Framework**: Node.js, Express 5, TypeScript 5.8
+- **Database**: MongoDB with Mongoose 8 ODM
+- **Authentication**: JSON Web Tokens (`jsonwebtoken`) via HTTP-only cookies, `bcryptjs` password hashing
+- **Scheduling and Email**: `node-cron`, Nodemailer
+- **Logging and Utilities**: Winston (console logging in all modes; rotating file logs in `production`), `dotenv`, Axios
+
+## Prerequisites
+
+- **Node.js**: v18 or higher (LTS recommended)
+- **npm**: v9 or higher
+- **MongoDB**: v5.0 or higher (local instance or MongoDB Atlas cluster)
+- **SMTP Account** (optional): Required only if testing or sending inactivity notification emails
+
+## Configuration and Environment Variables
+
+Copy the environment templates into place before running the application locally:
+
 ```bash
-git clone https://github.com/devendrasuryavanshi/SPMS_by_TLE.git
-cd SPMS
+cp server/.env.example server/.env
+cp client/.env.example client/.env
 ```
 
-2. **Install dependencies**
+### Backend Variables (`server/.env`)
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `MONGODB_URI` | Yes | None | MongoDB connection string. Server startup fails fast if missing (`server/src/config/env.ts`). |
+| `JWT_SECRET` | Yes | None | Secret used to sign and verify auth cookies. Server startup fails fast if missing. |
+| `JWT_EXPIRES_IN` | No | `7d` | Expiration window passed to `jsonwebtoken` (`getJwtExpiresIn`). |
+| `PORT` | No | `3000` | HTTP port bound by Express (`server/src/server.ts`). |
+| `NODE_ENV` | No | `development` | Controls Winston log level (`debug` vs `info`) and production file transports under `logs/`. |
+| `TZ` | No | `UTC` | Timezone passed to `node-cron` in `CronScheduler` (for example, `Asia/Kolkata`). |
+| `CLIENT_URL` | Recommended | None | Allowed CORS origin with credentials enabled (for example, `http://localhost:5173`). |
+| `SERVER_URL` | No | None | Public server URL; when set, triggers a 14-minute keep-alive HTTP GET ping (`keepAlive.utils.ts`). |
+| `SMTP_HOST` | For email | `smtp.gmail.com` | SMTP hostname used by `EmailService` and `testEmail.ts`. |
+| `SMTP_PORT` | For email | `587` | SMTP port (`secure: false`, STARTTLS). |
+| `SMTP_USER` | For email | `""` | SMTP username and default sender address. |
+| `SMTP_PASS` | For email | `""` | SMTP password or app password. |
+| `AUTH_CODE` | Optional | `""` | Cookie value used only by `server/src/scripts/seedStudents.ts`. |
+
+### Frontend Variables (`client/.env`)
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `VITE_API_URL` | Yes | None (used by Axios) | Base URL for Axios requests (`client/src/plugins/axios.ts`), e.g. `http://localhost:3000/api`. |
+| `VITE_SERVER_URL` | No | `http://localhost:3000` | Base URL used by `client/src/config.ts` and the Vite dev proxy (`vite.config.ts`). |
+
+Note: `client/vite.config.ts` also defines a Vite dev-server `/api` proxy target; configuring `VITE_API_URL=http://localhost:3000/api` in `client/.env` directs Axios straight to your local Express server.
+
+## Build, Run, and Test
+
+### 1. Clone and Install Dependencies
+
 ```bash
-# Install server dependencies
+git clone https://github.com/itsdewendra/Student-management-system-tle.git
+cd Student-management-system-tle
+npm run install:all
+```
+
+### 2. Run in Development
+
+From the repository root (starts both backend and frontend concurrently):
+
+```bash
+npm run dev
+```
+
+Or run each workspace separately:
+
+```bash
+# Terminal 1: Backend (nodemon src/server.ts)
 cd server
-npm install
+npm run dev
 
-# Install client dependencies
-cd ../client
-npm install
+# Terminal 2: Frontend (vite)
+cd client
+npm run dev
 ```
 
-3. **Environment Configuration**
+Default local URLs:
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:3000`
 
-Create `.env` files in both server and client directories:
+### 3. Typecheck, Lint, and Production Build
 
-**Server (.env)**
-```env
-# Server Configuration
-NODE_ENV=development
-PORT=3000
-
-# Database Configuration
-MONGODB_URI=
-
-# JWT Configuration
-JWT_SECRET=
-JWT_EXPIRES_IN=7d
-
-# CORS Configuration
-SERVER_URL=http://localhost:3000
-CLIENT_URL=http://localhost:5173
-
-# Email Configuration
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your-email@gmail.com
-SMTP_PASS=app_password
-
-TZ=Asia/Kolkata
-```
-
-**Client (.env.local)**
-```env
-VITE_SERVER_URL=http://localhost:3000
-VITE_API_URL=http://localhost:3000/api
-```
-
-4. **Start the application**
 ```bash
-# Start server (from server directory)
-npm run dev
+# Build both server (tsc) and client (tsc -b && vite build)
+npm run build
 
-# Start client (from client directory)
-npm run dev
+# Server-only typecheck and build
+cd server
+npx tsc --noEmit
+npm run build
+
+# Client-only typecheck, lint, and build
+cd client
+npx tsc -b --noEmit
+npm run lint
+npm run build
 ```
 
-The application will be available at:
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:3000
+Note: No automated unit/integration test script is configured in root, `server/package.json`, or `client/package.json`.
 
-## Configuration
+### 4. Operational Utility Scripts (`server/`)
 
-### Environment Variables
+Run these inside `server/` with `server/.env` configured:
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `NODE_ENV` | Application environment | development |
-| `PORT` | Server port | 5000 |
-| `MONGODB_URI` | MongoDB connection string | mongodb://localhost:27017/spms |
-| `JWT_SECRET` | JWT signing secret | - |
-| `JWT_EXPIRE` | JWT expiration time | 7d |
-| `SMTP_HOST` | Email server host | smtp.gmail.com |
-| `SMTP_PORT` | Email server port | 587 |
+```bash
+# Sync Codeforces problemset catalog into the Problem collection (needed for recommendations)
+npx ts-node src/scripts/syncCFProblems.ts
 
-## API Documentation
+# Verify SMTP connectivity and send a test message to SMTP_USER
+npx ts-node src/scripts/testEmail.ts
 
-### Authentication Endpoints
+# Disable autoEmailEnabled across all opted-in students
+npx ts-node src/toggleAutoEmailOff.ts
 
-#### POST /api/auth/login
-Authenticate user and receive JWT token.
-
-**Request Body:**
-```json
-{
-  "email": "user@example.com",
-  "password": "securePassword123"
-}
+# Seed sample student profiles (see email safety warning below)
+npx ts-node src/scripts/seedStudents.ts
 ```
 
-### Student Management Endpoints
+## API Reference
 
-#### GET /api/students
-Retrieve paginated list of students with filtering and sorting.
+All routes are mounted in `server/src/server.ts`. Protected endpoints require a valid HTTP-only `token` JWT cookie set by `/api/auth/login`.
 
-**Query Parameters:**
-- `page` (number): Page number (default: 1)
-- `limit` (number): Items per page (default: 50)
-- `search` (string): Search term for name, email, or handle
-- `sortBy` (string): Sort field (name, rating, email, etc.)
-- `order` (string): Sort order (asc, desc)
+### Authentication (`/api/auth`)
 
-**Response:**
-```json
-{
-  "success": true,
-  "totalCount": 150,
-  "totalPages": 3,
-  "currentPage": 1,
-  "students": [
-    {
-      "_id": "student_id",
-      "name": "John Doe",
-      "email": "john@example.com",
-      "phoneNumber": "+1 234 567 8900",
-      "codeforcesHandle": "johndoe",
-      "rating": 1500,
-      "maxRating": 1650,
-      "rank": "specialist",
-      "isActive": true,
-      "lastDataSync": "2024-01-15T10:30:00Z"
-    }
-  ]
-}
-```
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/api/auth/login` | Public | Validates email/password and sets HTTP-only `token` cookie. |
+| `POST` | `/api/auth/register` | Public | Disabled (`403`) while `isRegistrationEnabled` is `false` in `auth.controller.ts`. |
+| `GET` | `/api/auth/me` | `protect` | Returns authenticated user profile (`id`, `name`, `email`). |
+| `POST` | `/api/auth/logout` | `protect` | Clears the `token` cookie. |
 
-#### POST /api/students
-Create a new student profile.
+### Students (`/api/students`)
 
-**Request Body:**
-```json
-{
-  "name": "John Doe",
-  "email": "john@example.com",
-  "phone": "+1 234 567 8900",
-  "codeforcesHandle": "johndoe"
-}
-```
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/students` | `protect` | Paginated, searchable, sortable student list (`page`, `limit`, `search`, `sortBy`, `order`). |
+| `GET` | `/api/students/:id` | `protect` | Fetch single student document by MongoDB ID. |
+| `POST` | `/api/students` | `protect` | Validate Codeforces handle and create student (`name`, `email`, `phoneNumber`, `codeforcesHandle`), then sync profile. |
+| `PATCH` | `/api/students/:id` | `protect` | Update student metadata/handle and re-sync Codeforces data. |
+| `DELETE` | `/api/students/:id` | `protect` | Delete student and cascade-delete dependent contests, submissions, and recommendations. |
 
-#### GET /api/students/:id
-Retrieve detailed student profile with analytics.
+### Student Profile Analytics (`/api/profile`)
 
-#### PUT /api/students/:id
-Update student information.
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/profile/contest-history/:studentId` | Unauthenticated | Contest list, rating progression, and aggregate stats. Query: `days` (default `365`). |
+| `GET` | `/api/profile/problem-solving/:studentId` | Unauthenticated | Rating buckets, heatmap, top tags, hardest problem, and recent solves. Query: `days` (default `30`). |
+| `GET` | `/api/profile/recommendations/:studentId` | Unauthenticated | Top 10 weak-tag Codeforces problem recommendations for the student. |
+| `PATCH` | `/api/profile/toggle-email/:studentId` | Unauthenticated | Toggle `autoEmailEnabled` boolean in request body (`{ "autoEmailEnabled": boolean }`). |
 
-#### DELETE /api/students/:id
-Delete student profile and all associated data.
+### Synchronization and Settings (`/api/sync`)
 
-### Analytics Endpoints
-
-#### GET /api/students/:id/contest-history
-Retrieve contest participation history with filtering.
-
-**Query Parameters:**
-- `days` (number): Filter by days (30, 90, 365)
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "contests": [
-      {
-        "contestId": 1234,
-        "contestName": "Codeforces Round #800",
-        "participationDate": "2024-01-10T14:35:00Z",
-        "rank": 1250,
-        "ratingChange": 25,
-        "newRating": 1525,
-        "problemsSolved": 3,
-        "totalProblems": 5
-      }
-    ],
-    "ratingProgression": [
-      {
-        "date": "2024-01-10",
-        "rating": 1525,
-        "change": 25
-      }
-    ],
-    "statistics": {
-      "totalContests": 15,
-      "averageRank": 1200,
-      "bestRank": 450,
-      "ratingGain": 150
-    },
-    "filterInfo": {
-      "days": 30,
-      "dateFrom": "2024-01-01",
-      "dateTo": "2024-01-30"
-    }
-  }
-}
-```
-
-#### GET /api/students/:id/problem-solving
-Retrieve problem-solving analytics with filtering.
-
-**Query Parameters:**
-- `days` (number): Filter by days (7, 30, 90)
-
-### Synchronization Endpoints
-
-#### POST /api/sync/all
-Trigger manual synchronization for all students.
-
-#### POST /api/sync/student/:id
-Trigger manual synchronization for specific student.
-
-#### GET /api/sync/settings
-Retrieve current synchronization settings.
-
-#### PUT /api/sync/settings
-Update synchronization schedule.
-
-**Request Body:**
-```json
-{
-  "cronSchedule": "0 3 * * *"
-}
-```
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/api/sync/settings` | `protect`, `hasAdminAccess` | Fetch current `SystemSetting` cron and auto-sync configuration. |
+| `POST` | `/api/sync/settings` | `protect`, `hasAdminAccess` | Create initial `SystemSetting` document (`scheduleInput`, default `every day at 2am`). |
+| `PATCH` | `/api/sync/settings/auto-sync` | `protect`, `hasCritialAccess` | Enable or disable scheduled sync (`{ "enabled": boolean }`). |
+| `PATCH` | `/api/sync/settings/schedule` | `protect`, `hasEditAccess` | Update natural-language schedule (`scheduleInput`) and reload `CronScheduler`. |
+| `POST` | `/api/sync/all` | `protect`, `hasCritialAccess` | Trigger batch sync for all students (subject to 6-hour cooldown). |
+| `POST` | `/api/sync/:id` | `protect`, `hasCritialAccess` | Trigger immediate Codeforces sync for a single student ID. |
 
 ## Database Schema
 
-### User Schema
-```javascript
-{
-  name: string;
-  email: string;
-  password: string;
-  role: 'admin' | 'student';
-  adminConfig: {
-    hasEditAccess: boolean;
-    hasDeleteAccess: boolean;
-    hasCritialAccess: boolean;
-  }
-  createdAt: Date,
-  updatedAt: Date
-}
-```
+SPMS defines seven Mongoose models in `server/src/models/`:
 
-### Student Schema
-```javascript
-{
-  name: string;
-  avatarUrl: string;
-  email: string;
-  phoneNumber: string;
-  codeforcesHandle: string;
-  rating: number;
-  maxRating: number;
-  rank: string;
-  country: string;
-  lastSubmissionTime?: Date;
-  lastContestTime: Date;
-  lastDataSync: Date;
-  syncStatus: string;
-  lastInactivityEmailSent?: Date;
-  inactivityEmailCount: number;
-  autoEmailEnabled: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
-```
+| Model | Collection | Key Fields and Indexes |
+|-------|------------|------------------------|
+| `User` | `users` | `name`, unique lowercase `email`, hashed `password`, `role` (`admin` or `student`), `adminConfig` (`hasEditAccess`, `hasDeleteAccess`, `hasCritialAccess`). |
+| `Student` | `students` | `name`, `email` (unique), `phoneNumber`, `codeforcesHandle` (unique), `rating`, `maxRating`, `rank`, `country`, `lastSubmissionTime`, `lastContestTime`, `lastDataSync`, `syncStatus`, `lastInactivityEmailSent`, `inactivityEmailCount`, `autoEmailEnabled`. Text index on `name`, `email`, `codeforcesHandle`. |
+| `ContestHistory` | `contesthistories` | `studentId`, `contestId`, `contestName`, `ratingChange`, `oldRating`, `newRating`, `rank`, `contestTime`, `totalProblems`, `problemsUnsolvedCount`. Unique compound index on `(studentId, contestId)`. |
+| `Submission` | `submissions` | `studentId`, `submissionId`, `problemId`, `problemIndex`, `problemName`, `problemRating`, `verdict`, `submissionTime`, `solved`, `tags`. Unique compound index on `(studentId, submissionId)`. |
+| `RecommendedProblem` | `recommendedproblems` | Unique `studentId`, array of `problems` (`problemId`, `problemName`, `problemIndex`, `problemRating`, `tags`). |
+| `Problem` | `problems` | Unique `problemId`, `contestId`, `index`, `name`, `rating`, `tags`. Compound index on `(tags, rating)`. |
+| `SystemSetting` | `systemsettings` | `cronSchedule` (default `0 2 * * *`), `scheduleInput`, `isAutoSyncEnabled` (default `false`), `lastSyncDate`, `lastUpdatedBy`. |
 
-### Contest Schema
-```javascript
-{
-  _id: ObjectId,
-  studentId: mongoose.Types.ObjectId;
-  contestId: number;
-  contestName: string;
-  ratingChange: number;
-  oldRating: number;
-  newRating: number;
-  rank: number;
-  contestTime: Date;
-  totalProblems: number;
-  problemsUnsolvedCount: number;
-  createdAt: Date;
-  updatedAt: Date;
-}
-```
+## Scheduled Jobs and Email Safety
 
-### Submission Schema
-```javascript
-{
-  studentId: mongoose.Types.ObjectId;
-  submissionId: number;
-  problemId: string;
-  problemIndex: string;
-  problemName: string;
-  problemRating: number;
-  verdict: string;
-  submissionTime: Date;
-  solved: boolean;
-  tags: string[];
-  createdAt: Date;
-  updatedAt: Date;
-}
-```
+> [!WARNING]
+> **Prevent Unintended Outbound Emails During Local Testing or Seeding**
+>
+> Both student creation (`server/src/controllers/student.controller.ts`) and `server/src/scripts/seedStudents.ts` initialize `autoEmailEnabled: true` on every student record. Additionally, `seedStudents.ts` assigns synthetic `@gmail.com` addresses and sets `lastSubmissionTime` to `2005-01-01T00:00:00.000Z`, which immediately qualifies seeded records as inactive (>7 days). Whenever `CodeforcesProfileSyncService.syncAllProfiles` runs (via `CronScheduler` or `POST /api/sync/all`), `InactivityDetectionService` attempts to email every inactive student with `autoEmailEnabled: true` (at most once every 3 days).
 
-### System Settings Schema
-```javascript
-{
-  cronSchedule: string;
-  scheduleInput: string;
-  isAutoSyncEnabled: boolean;
-  lastSyncDate: Date;
-  lastUpdatedBy: mongoose.Types.ObjectId;
-  updatedAt: Date;
-}
-```
+Before running batch syncs or enabling cron against imported or seeded data:
 
-### Recommended Problems Schema
-```javascript
-{
-  studentId: mongoose.Types.ObjectId;
-  problems: {
-    problemId: string;
-    problemName: string;
-    problemIndex: string;
-    problemRating: number;
-    tags: string[];
-  }
-  createdAt: Date;
-  updatedAt: Date;
-}
-```
-
-## Cron Jobs
-
-### Data Synchronization Job
-
-The system implements automated data synchronization using node-cron:
-
-### Features:
-- **Configurable Schedule**: Administrators can modify the cron schedule
-- **Error Handling**: Comprehensive error logging and recovery
-- **Rate Limiting**: Respects Codeforces API rate limits
-- **Batch Processing**: Processes students in batches to avoid timeouts
-- **Monitoring**: Detailed logging and status tracking
-
-## Email System
-
-### Inactivity Notification System
-
-The system automatically detects inactive students and sends personalized email reminders:
-
-### Email Features:
-- **Personalized Content**: Dynamic content based on student data
-- **Retry Logic**: Automatic retry on failure with exponential backoff
-- **Individual Controls**: Students can disable automatic emails
-- **Tracking**: Email count tracking per student
-- **Templates**: Customizable email templates
-
-## Performance Optimization
-
-- Caching Strategy
-
-- Database Optimization
-
-- API Rate Limiting
-
-## Security Implementation
-
-- Authentication & Authorization
-
-- Data Validation
-
-
-## Monitoring and Logging
-
-### Application Monitoring
-
-```javascript
-// Winston logger configuration
-const winston = require('winston');
-
-const logger = winston.createLogger({
-  level: 'info',
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    winston.format.errors({ stack: true }),
-    winston.format.json()
-  ),
-  transports: [
-    new winston.transports.File({ filename: 'logs/error.log', level: 'error' }),
-    new winston.transports.File({ filename: 'logs/combined.log' }),
-    new winston.transports.Console({
-      format: winston.format.simple()
-    })
-  ]
-});
-```
-
-## Contributing
-
-### Development Workflow
-
-1. **Fork the repository**
-2. **Create a feature branch**
+1. **Leave SMTP credentials unset** (`SMTP_USER=` and `SMTP_PASS=`) in local `server/.env` unless explicitly testing `EmailService` with controlled recipient addresses.
+2. **Bulk-disable automatic emails** across existing records using `server/src/toggleAutoEmailOff.ts`:
    ```bash
-   git checkout -b feature/amazing-feature
+   cd server
+   npx ts-node src/toggleAutoEmailOff.ts
    ```
-3. **Make your changes**
-4. **Add tests for new functionality**
-5. **Run the test suite**
-   ```bash
-   npm test
-   ```
-6. **Commit your changes**
-   ```bash
-   git commit -m "Add amazing feature"
-   ```
-7. **Push to your branch**
-   ```bash
-   git push origin feature/amazing-feature
-   ```
-8. **Open a Pull Request**
+3. **Keep `isAutoSyncEnabled` set to `false`** in `SystemSetting` until your target dataset, schedule, and email opt-in flags are verified.
+
+## Security and Privacy
+
+### Demo Account Notes
+
+- For live portfolio evaluation (`https://spms-by-tle.vercel.app`), `client/src/components/auth/Signin.tsx` pre-populates demo credentials (`admin_spms@gmail.com` / `1234@Admin`) and displays them via a Sonner toast notification.
+- `client/src/components/global/Navbar.tsx` conditionally renders the **System Management** (`/admin/settings`) link only when `user?.email === "admin_spms@gmail.com"`.
+- `server/src/controllers/auth.controller.ts` sets `isRegistrationEnabled = false` so public sign-up (`POST /api/auth/register`) is disabled with HTTP `403`.
+
+### Production Hardening Checklist
+
+1. **Remove Demo Credentials**: Remove the pre-filled state and demo toast from `client/src/components/auth/Signin.tsx`, update `Navbar.tsx` to check role/permissions cleanly instead of the demo email string, and seed or create a private admin account in MongoDB.
+2. **Use Strong Environment Secrets**: Generate a high-entropy `JWT_SECRET` (never reuse defaults) and keep `server/.env` and `client/.env` out of version control. `server/src/config/env.ts` enforces that `MONGODB_URI` and `JWT_SECRET` are present at boot with no hardcoded fallbacks.
+3. **Rotate Exposed Credentials**: If database URIs or SMTP credentials were ever committed in prior repository history, rotate those credentials in MongoDB Atlas and your email provider.
+4. **Restrict CORS**: Set `CLIENT_URL` in `server/.env` to the exact production frontend origin.
+5. **Protect Profile Endpoints**: Note that `/api/profile/*` routes (including `PATCH /api/profile/toggle-email/:studentId`) currently do not apply `protect` middleware; add authentication/authorization checks before deploying sensitive student data publicly.
 
 ## Screenshots
 
 ### Home Page
 ![Home Page](./assets/screenshots/20250619_22411593.png)
 
-### Student Management
+### Student Management Table
 ![Student Table](./assets/screenshots/20250619_00312789.png)
 
-### Student Profile Analytics
+### Student Profile Overview
 ![Student Profile](./assets/screenshots/20250619_00341170.png)
 
 ### Contest History Analysis
 ![Contest History](./assets/screenshots/20250619_00344117.png)
 
 ### Problem Solving Analytics
-![Problem Solving](./assets/screenshots/20250619_00353340.png)
-![Problem Solving](./assets/screenshots/20250619_00354658.png)
+![Problem Solving Overview](./assets/screenshots/20250619_00353340.png)
+![Problem Solving Breakdown](./assets/screenshots/20250619_00354658.png)
 
 ### Problem Recommendations
 ![Problem Recommendations](./assets/screenshots/20250619_00362157.png)
@@ -570,29 +337,16 @@ const logger = winston.createLogger({
 ### System Settings
 ![System Settings](./assets/screenshots/20250619_00365692.png)
 
-### Email Reminder
+### Inactivity Email Reminder
 ![Email Reminder](./assets/screenshots/image.png)
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Licensed under the `ISC` license as declared in `package.json`.
 
-## Support
+## Support and Acknowledgments
 
-For support and questions:
-
-- **Email**: devendrasooryavanshee@gmail.com
-
-- **Documentation**: [https://github.com/devendrasuryavanshi/Student-management-system-tle/blob/main/README.md](https://github.com/devendrasuryavanshi/Student-management-system-tle/blob/main/README.md)
-- **Issues**: [GitHub Issues](https://github.com/devendrasuryavanshi/Student-management-system-tle/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/devendrasuryavanshi/Student-management-system-tle/discussions)
-
-## Acknowledgments
-
-- **TLE Eliminators** for the project requirements and this opportunity
-- **Codeforces** for providing the competitive programming data API
-- **Open Source Community** for the amazing tools and libraries used in this project
-
----
-
-**Built with ❤️ for the competitive programming community by DEVENDRA SURYAVANSHI**
+- **Repository**: [https://github.com/itsdewendra/Student-management-system-tle](https://github.com/itsdewendra/Student-management-system-tle)
+- **Issues**: [GitHub Issues](https://github.com/itsdewendra/Student-management-system-tle/issues)
+- **Contact**: `devendrasooryavanshee@gmail.com`
+- **Acknowledgments**: TLE Eliminators for project requirements, Codeforces for the public competitive programming API, and the open-source ecosystem powering the stack.

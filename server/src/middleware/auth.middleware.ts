@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import User, { IUser } from '../models/user.model';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
+import { getJwtSecret } from '../config/env';
 
 // extend req.user
 declare global {
@@ -62,8 +61,8 @@ export const protect = async (req: Request, res: Response, next: NextFunction) =
   }
 
   try {
-    const decoded: any = jwt.verify(token, JWT_SECRET);
-    const user = await User.findById(decoded.id).select('-password');
+    const decodedToken: any = jwt.verify(token, getJwtSecret());
+    const user = await User.findById(decodedToken.id).select('-password');
 
     if (!user) {
       return res.status(401).json({ message: 'Not authorized, user not found' });

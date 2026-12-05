@@ -43,7 +43,7 @@ const Footer: React.FC = () => {
     {
       name: "GitHub",
       icon: <Github className="w-4 h-4 sm:w-5 sm:h-5" />,
-      url: "https://github.com/devendrasuryavanshi"
+      url: "https://github.com/itsdewendra"
     },
     {
       name: "LinkedIn",

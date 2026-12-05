@@ -13,7 +13,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'https://SPMS.onrender.com',
+        target: process.env.VITE_SERVER_URL || 'http://localhost:3000',
         changeOrigin: true,
       },
     },

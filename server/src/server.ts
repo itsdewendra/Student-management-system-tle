@@ -10,12 +10,21 @@ import studentProfileRoutes from './routes/studentProfile.routes';
 import dotenv from 'dotenv';
 import logger from './utils/logger.utils';
 import CronScheduler from './services/cronSchedule.service';
+import { getMongoDbUri, validateServerEnvironment } from './config/env';
 
 dotenv.config();
 
+try {
+  validateServerEnvironment();
+} catch (error) {
+  logger.error(error instanceof Error ? error.message : 'Invalid server environment configuration');
+  process.exit(1);
+}
+
 const app: Express = express();
+app.set('trust proxy', 1);
 const port = process.env.PORT || 3000;
-const MONGODB_URI = process.env.MONGODB_URI || '';
+const mongoDbUri = getMongoDbUri();
 
 // Middleware
 app.use(express.json());
@@ -27,8 +36,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
-const url = process.env.SERVER_URL || '';
-keepAlive(url);
+const serverUrl = process.env.SERVER_URL?.trim();
+if (serverUrl) {
+  keepAlive(serverUrl);
+}
 
 app.get('/', (req: Request, res: Response) => {
   res.send('Hello, World!');
@@ -40,7 +51,7 @@ app.use('/api/students', studentRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/profile', studentProfileRoutes);
 
-mongoose.connect(MONGODB_URI).then(async () => {
+mongoose.connect(mongoDbUri).then(async () => {
   logger.info('Connected to MongoDB');
 
   // Initialize cron scheduler

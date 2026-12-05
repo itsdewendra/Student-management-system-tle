@@ -1,13 +1,26 @@
-import { Request, Response } from 'express';
+import { Request, Response, CookieOptions } from 'express';
 import jwt from 'jsonwebtoken';
 // import { v4 as uuidv4 } from 'uuid';
 import User, { IUser } from '../models/user.model';
+import { getJwtExpiresIn, getJwtSecret } from '../config/env';
 
 // JWT configuration
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key';
-const JWT_EXPIRES_IN = '7d'; // 7 days
 const maxAge = 7 * 24 * 60 * 60 * 1000;
 const isRegistrationEnabled = false;
+
+/**
+ * Returns HTTP-only cookie flags aligned with the active runtime environment.
+ * @description Uses `SameSite=None; Secure` for cross-origin production deployments and `SameSite=Lax` for local HTTP development.
+ * @returns {CookieOptions} Cookie configuration shared across auth cookie set and clear operations.
+ */
+const getAuthCookieOptions = (): CookieOptions => {
+  const isProduction = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    sameSite: isProduction ? 'none' : 'lax',
+    secure: isProduction,
+  };
+};
 
 const generateToken = (user: IUser) => {
   const payload = {
@@ -15,7 +28,7 @@ const generateToken = (user: IUser) => {
     email: user.email,
   };
 
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: getJwtExpiresIn() });
 }
 
 
@@ -50,10 +63,8 @@ export const register = async (req: Request, res: Response) => {
 
     // auth cookie
     res.cookie('token', token, {
-      httpOnly: true,
-      sameSite: 'none',
+      ...getAuthCookieOptions(),
       maxAge,
-      secure: true
     });
 
     res.status(201).json({
@@ -111,10 +122,8 @@ export const login = async (req: Request, res: Response) => {
     const token = generateToken(user);
 
     res.cookie('token', token, {
-      httpOnly: true,
-      sameSite: 'none',
+      ...getAuthCookieOptions(),
       maxAge,
-      secure: true
     });
 
     res.status(200).json({
@@ -159,7 +168,7 @@ export const getCurrentUser = async (req: Request, res: Response) => {
 // Logs out the user by clearing the auth cookie
 export const logout = async (req: Request, res: Response) => {
   try {
-    res.clearCookie('token');// clear the auth  cookie
+    res.clearCookie('token', getAuthCookieOptions()); // clear the auth cookie
     res.status(200).json({ success: true, message: 'Logged out successfully' });
   } catch (error: any) {
     console.error(error);

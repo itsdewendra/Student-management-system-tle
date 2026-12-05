@@ -14,15 +14,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/devendrasuryavanshi/SPMS.git"
+    "url": "git+https://github.com/itsdewendra/Student-management-system-tle.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/devendrasuryavanshi/SPMS/issues"
+    "url": "https://github.com/itsdewendra/Student-management-system-tle/issues"
   },
-  "homepage": "https://github.com/devendrasuryavanshi/SPMS#readme",
+  "homepage": "https://github.com/itsdewendra/Student-management-system-tle#readme",
   "description": "",
   "devDependencies": {
     "@types/node": "^24.0.3",
