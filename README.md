@@ -2,7 +2,7 @@
 
 A full-stack competitive programming progress tracker for educators and mentors. SPMS synchronizes Codeforces contest history and problem submissions on a configurable schedule, generates weak-tag problem recommendations, visualizes rating and activity analytics, and sends automated inactivity reminder emails.
 
-- **Live Deployment**: [https://spms-by-tle.vercel.app](https://spms-by-tle.vercel.app)
+- **Status**: Local / Self-Hosted (previous Vercel and Render deployments retired)
 - **Video Walkthrough**: [Full Application Demo](https://drive.google.com/file/d/17fy1loNoN4N1liWAdyQsnveelq0l0JnR/view?usp=sharing)
 - **Repository**: [https://github.com/itsdewendra/Student-management-system-tle](https://github.com/itsdewendra/Student-management-system-tle)
 
@@ -301,7 +301,7 @@ Before running batch syncs or enabling cron against imported or seeded data:
 
 ### Demo Account Notes
 
-- For live portfolio evaluation (`https://spms-by-tle.vercel.app`), `client/src/components/auth/Signin.tsx` pre-populates demo credentials (`admin_spms@gmail.com` / `1234@Admin`) and displays them via a Sonner toast notification.
+- For local evaluation, `client/src/components/auth/Signin.tsx` pre-populates demo credentials (`admin_spms@gmail.com` / `1234@Admin`) and displays them via a Sonner toast notification.
 - `client/src/components/global/Navbar.tsx` conditionally renders the **System Management** (`/admin/settings`) link only when `user?.email === "admin_spms@gmail.com"`.
 - `server/src/controllers/auth.controller.ts` sets `isRegistrationEnabled = false` so public sign-up (`POST /api/auth/register`) is disabled with HTTP `403`.
 
