@@ -48,7 +48,7 @@ const Footer: React.FC = () => {
     {
       name: "LinkedIn",
       icon: <Linkedin className="w-4 h-4 sm:w-5 sm:h-5" />,
-      url: "https://www.linkedin.com/in/devendrasuryavanshi/"
+      url: "https://www.linkedin.com/in/itsdewendra/"
     },
     {
       name: "Email",

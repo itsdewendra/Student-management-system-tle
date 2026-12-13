@@ -231,7 +231,7 @@ class EmailService {
         <div class="social-icons">
           <a href="https://github.com/itsdewendra" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/733/733553.png" alt="Github"></a>
           <a href="https://x.com/Devendra_Dood" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/733/733579.png" alt="Twitter"></a>
-          <a href="https://www.linkedin.com/in/devendrasuryavanshi" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/174/174857.png" alt="LinkedIn"></a>
+          <a href="https://www.linkedin.com/in/itsdewendra" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/174/174857.png" alt="LinkedIn"></a>
           <a href="mailto:devendrasooryavanshee@gmail.com"><img src="https://cdn-icons-png.flaticon.com/512/732/732200.png" alt="Email"></a>
         </div>
         <p>
